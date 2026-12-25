@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rewind replay</title>
+<style>/* Rewind replay viewer — dark, narrow-screen friendly. */
+:root {
+  --bg: #0b0c10;
+  --panel: #14161f;
+  --surface: #1c1f2b;
+  --text: #e8eaee;
+  --muted: #94a3b8;
+  --accent: #60a5fa;
+  --changed: #f472b6;
+  --linebg: #1e2130;
+  --border: #2d3346;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+}
+
+#root {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+h1 {
+  margin: 0;
+  font-size: 16px;
+  letter-spacing: 0.5px;
+}
+
+.status {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr auto;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.source { grid-column: 1 / 3; }
+.vars { grid-row: 1 / 3; }
+.output { grid-column: 1 / 3; grid-row: 2; }
+.depth { grid-column: 3; grid-row: 1 / 3; }
+
+.panel-head {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  user-select: none;
+}
+
+.code {
+  margin: 0;
+  padding: 10px;
+  flex: 1;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  background: var(--surface);
+  white-space: pre;
+}
+
+.line {
+  display: block;
+  padding: 0 8px;
+  border-radius: 4px;
+}
+
+.line.highlight {
+  background: linear-gradient(90deg, rgba(96, 165, 250, 0.18), transparent);
+  border-left: 3px solid var(--accent);
+  padding-left: 5px;
+}
+
+.line.active {
+  background: rgba(96, 165, 250, 0.12);
+}
+
+.lineNum {
+  display: inline-block;
+  width: 28px;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+  margin-right: 6px;
+}
+
+.hint {
+  padding: 4px 10px;
+  color: var(--muted);
+  font-size: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.varlist {
+  flex: 1;
+  overflow: auto;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.var {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  cursor: default;
+  user-select: text;
+}
+
+.var:hover {
+  border-color: var(--accent);
+}
+
+.var.jump {
+  cursor: pointer;
+}
+
+.var.jump:hover {
+  background: rgba(96, 165, 250, 0.08);
+}
+
+.varName {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.varVal {
+  color: var(--text);
+  margin-left: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.var.changed .varName {
+  color: var(--changed);
+}
+
+.meta {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 8px;
+}
+
+.out {
+  margin: 0;
+  padding: 8px 10px;
+  flex: 1;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.4;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.depthbar {
+  flex: 1;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.slider-wrap {
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+  padding: 8px 10px;
+  flex-shrink: 0;
+}
+
+.slider-wrap input {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.footer {
+  padding: 4px 10px;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr auto;
+  }
+  .source { grid-column: 1; grid-row: 1; }
+  .vars { grid-column: 1; grid-row: 2; }
+  .output { grid-column: 1; grid-row: 3; }
+  .depth { grid-column: 1; grid-row: 4; }
+}
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="bar">
+    <h1>Rewind</h1>
+    <div class="status" id="status">step <span id="stepNo">0</span> / <span id="stepCount">0</span></div>
+  </div>
+  <div class="grid">
+    <div class="panel source">
+      <div class="panel-head">Source</div>
+      <pre class="code" id="code"></pre>
+      <div class="hint" id="lineHint"></div>
+    </div>
+    <div class="panel vars">
+      <div class="panel-head">Variables</div>
+      <div class="varlist" id="vars"></div>
+    </div>
+    <div class="panel output">
+      <div class="panel-head">Output</div>
+      <pre class="out" id="output"></pre>
+    </div>
+  </div>
+  <div class="panel depth">
+    <div class="panel-head">Call depth</div>
+    <div class="depthbar" id="depth"></div>
+  </div>
+  <div class="slider-wrap">
+    <input type="range" min="0" max="0" value="0" id="slider">
+  </div>
+  <div class="footer">Arrow keys step &nbsp;|&nbsp; click a variable to jump to its last change</div>
+</div>
+<script id="trace-data" type="application/json">{"version": 1, "script": "C:\\Users\\ASUS TUF GAMING\\projects\\rewind\\examples\\buggy_cart.py", "source": ["\"\"\"A shopping cart with a bug: the discount is applied twice, so the total is", "wrong without crashing. Rewind can trace why ``total`` ends up too low.\"\"\"", "", "DISCOUNT = 0.10", "", "", "def apply_discount(price):", "    \"\"\"Return the price after a single discount.\"\"\"", "    return price * (1 - DISCOUNT)", "", "", "def cart_total(items):", "    subtotal = 0", "    for price in items:", "        subtotal += price", "    # BUG: the discount is applied twice.", "    discounted = apply_discount(subtotal)", "    total = apply_discount(discounted)", "    return total", "", "", "if __name__ == \"__main__\":", "    items = [100, 50, 25]", "    total = cart_total(items)", "    print(total)"], "error": null, "truncated": false, "steps": [{"i": 0, "line": 0, "func": "\u003cmodule\u003e", "frame": 1, "depth": 0, "event": "call", "changes": {}, "stdout": ""}, {"i": 1, "line": 1, "func": "\u003cmodule\u003e", "frame": 1, "depth": 0, "event": "line", "changes": {}, "stdout": ""}, {"i": 2, "line": 1, "func": "\u003cmodule\u003e", "frame": 1, "depth": 0, "event": "return", "changes": {}, "stdout": ""}, {"i": 3, "line": 0, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "call", "changes": {}, "stdout": ""}, {"i": 4, "line": 1, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "line", "changes": {"__doc__": {"old": null, "new": "A shopping cart with a bug: the discount is applied twice, so the total is\nwrong without crashing. Rewind can trace why ``total`` ends up too low."}}, "stdout": ""}, {"i": 5, "line": 4, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "line", "changes": {"DISCOUNT": {"old": null, "new": 0.1}}, "stdout": ""}, {"i": 6, "line": 7, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "line", "changes": {"apply_discount": {"old": null, "new": {"type": "function", "name": "apply_discount"}}}, "stdout": ""}, {"i": 7, "line": 12, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "line", "changes": {"cart_total": {"old": null, "new": {"type": "function", "name": "cart_total"}}}, "stdout": ""}, {"i": 8, "line": 22, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "line", "changes": {}, "stdout": ""}, {"i": 9, "line": 23, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "line", "changes": {"items": {"old": null, "new": {"type": "list", "items": [100, 50, 25]}}}, "stdout": ""}, {"i": 10, "line": 24, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "line", "changes": {"total": {"old": null, "new": 141.75}}, "stdout": ""}, {"i": 11, "line": 12, "func": "cart_total", "frame": 3, "depth": 1, "event": "call", "changes": {}, "stdout": ""}, {"i": 12, "line": 13, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {"subtotal": {"old": null, "new": 0}}, "stdout": ""}, {"i": 13, "line": 14, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {"price": {"old": null, "new": 100}}, "stdout": ""}, {"i": 14, "line": 15, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {"subtotal": {"old": 0, "new": 100}}, "stdout": ""}, {"i": 15, "line": 14, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {"price": {"old": 100, "new": 50}}, "stdout": ""}, {"i": 16, "line": 15, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {"subtotal": {"old": 100, "new": 150}}, "stdout": ""}, {"i": 17, "line": 14, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {"price": {"old": 50, "new": 25}}, "stdout": ""}, {"i": 18, "line": 15, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {"subtotal": {"old": 150, "new": 175}}, "stdout": ""}, {"i": 19, "line": 14, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {}, "stdout": ""}, {"i": 20, "line": 17, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {"discounted": {"old": null, "new": 157.5}}, "stdout": ""}, {"i": 21, "line": 7, "func": "apply_discount", "frame": 4, "depth": 2, "event": "call", "changes": {}, "stdout": ""}, {"i": 22, "line": 9, "func": "apply_discount", "frame": 4, "depth": 2, "event": "line", "changes": {}, "stdout": ""}, {"i": 23, "line": 9, "func": "apply_discount", "frame": 4, "depth": 2, "event": "return", "changes": {}, "stdout": ""}, {"i": 24, "line": 18, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {"total": {"old": null, "new": 141.75}}, "stdout": ""}, {"i": 25, "line": 7, "func": "apply_discount", "frame": 5, "depth": 2, "event": "call", "changes": {}, "stdout": ""}, {"i": 26, "line": 9, "func": "apply_discount", "frame": 5, "depth": 2, "event": "line", "changes": {}, "stdout": ""}, {"i": 27, "line": 9, "func": "apply_discount", "frame": 5, "depth": 2, "event": "return", "changes": {}, "stdout": ""}, {"i": 28, "line": 19, "func": "cart_total", "frame": 3, "depth": 1, "event": "line", "changes": {}, "stdout": ""}, {"i": 29, "line": 19, "func": "cart_total", "frame": 3, "depth": 1, "event": "return", "changes": {}, "stdout": ""}, {"i": 30, "line": 25, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "line", "changes": {}, "stdout": ""}, {"i": 31, "line": 25, "func": "\u003cmodule\u003e", "frame": 2, "depth": 0, "event": "return", "changes": {}, "stdout": "141.75\n"}]}</script>
+<script>/* Rewind replay viewer. Reads trace data from #trace-data JSON and drives the UI. */
+
+(function () {
+  const dataEl = document.getElementById("trace-data");
+  const codeEl = document.getElementById("code");
+  const varsEl = document.getElementById("vars");
+  const outputEl = document.getElementById("output");
+  const depthEl = document.getElementById("depth");
+  const slider = document.getElementById("slider");
+  const stepNoEl = document.getElementById("stepNo");
+  const stepCountEl = document.getElementById("stepCount");
+  const lineHintEl = document.getElementById("lineHint");
+
+  if (!dataEl) return;
+  const trace = JSON.parse(dataEl.textContent);
+  const steps = trace.steps || [];
+  const source = trace.source || [];
+
+  // Map step index -> position index in steps array.
+  const stepIndexByI = new Map();
+  steps.forEach((s, idx) => stepIndexByI.set(s.i, idx));
+
+  // Frame ids in order of first appearance, with colors.
+  const framesInOrder = [];
+  const frameSeen = new Set();
+  steps.forEach((s) => {
+    if (!frameSeen.has(s.frame)) {
+      frameSeen.add(s.frame);
+      framesInOrder.push(s.frame);
+    }
+  });
+  const frameColors = new Map();
+  const hues = [200, 280, 140, 40, 320, 100, 180, 240];
+  framesInOrder.forEach((f, i) => {
+    frameColors.set(f, hues[i % hues.length]);
+  });
+
+  // For each variable name, track the latest step index (position) that changed it.
+  const lastChangeByVar = new Map();
+  steps.forEach((s, idx) => {
+    for (const name of Object.keys(s.changes || {})) {
+      lastChangeByVar.set(name, idx);
+    }
+  });
+
+  let currentIdx = 0;
+
+  function render() {
+    if (steps.length === 0) {
+      codeEl.textContent = "(no steps)";
+      varsEl.textContent = "(no steps)";
+      outputEl.textContent = "";
+      depthEl.textContent = "";
+      slider.max = 0;
+      slider.value = 0;
+      stepNoEl.textContent = "0";
+      stepCountEl.textContent = "0";
+      return;
+    }
+
+    const step = steps[currentIdx];
+    const maxI = steps[steps.length - 1].i;
+    slider.max = maxI;
+    slider.value = step.i;
+    stepNoEl.textContent = step.i;
+    stepCountEl.textContent = maxI;
+
+    renderSource(step);
+    renderVars(step);
+    renderOutput(step);
+    renderDepth(step);
+  }
+
+  function renderSource(step) {
+    codeEl.innerHTML = "";
+    const highlightLine = step.line;
+    source.forEach((lineText, i) => {
+      const lineNo = i + 1;
+      const div = document.createElement("div");
+      div.className = "line" + (lineNo === highlightLine ? " highlight" : "");
+      div.innerHTML = `<span class="lineNum">${lineNo}</span>${escapeHtml(lineText)}`;
+      codeEl.appendChild(div);
+    });
+    codeEl.scrollTop = Math.max(0, (highlightLine - 6) * 24);
+    lineHintEl.textContent =
+      highlightLine > 0 && highlightLine <= source.length
+        ? `line ${highlightLine} · ${step.func} · depth ${step.depth} · ${step.event}`
+        : "";
+  }
+
+  function renderVars(step) {
+    varsEl.innerHTML = "";
+    const changes = step.changes || {};
+    const names = Object.keys(changes);
+    if (names.length === 0) {
+      varsEl.textContent = "(no changes this step)";
+      return;
+    }
+    names.forEach((name) => {
+      const change = changes[name];
+      const div = document.createElement("div");
+      div.className = "var jump";
+      div.title = `jump to step ${step.i}`;
+      div.onclick = () => jumpTo(stepIndexByI.get(step.i));
+      const val = change.new;
+      const changedCls = name in changes ? "changed" : "";
+      div.innerHTML = `<span class="varName">${escapeHtml(name)}</span><span class="meta">← line ${step.line}</span><span class="varVal ${changedCls}">${formatValue(val)}</span>`;
+      varsEl.appendChild(div);
+    });
+  }
+
+  function renderOutput(step) {
+    const out = step.stdout || "";
+    outputEl.textContent = out;
+  }
+
+  function renderDepth(step) {
+    const hue = frameColors.get(step.frame) || 200;
+    depthEl.innerHTML = `
+      <div style="color: var(--accent)">step ${step.i}</div>
+      <div>frame <span style="color:hsl(${hue},70%,65%)">#${step.frame}</span></div>
+      <div>depth ${step.depth}</div>
+      <div style="text-transform:uppercase; font-size: 10px">${step.event}</div>
+    `;
+  }
+
+  function jumpTo(idx) {
+    if (idx == null || idx < 0 || idx >= steps.length) return;
+    currentIdx = idx;
+    render();
+  }
+
+  function stepForward() {
+    if (currentIdx < steps.length - 1) currentIdx++;
+    render();
+  }
+
+  function stepBackward() {
+    if (currentIdx > 0) currentIdx--;
+    render();
+  }
+
+  function formatValue(value) {
+    if (value === null) return "null";
+    if (typeof value === "object") {
+      const t = value.type;
+      if (t === "list" || t === "tuple" || t === "set") return `<${t}>${value.items ? "[" + value.items.length + "]" : ""}`;
+      if (t === "dict") return "<dict>";
+      if (t) return `<${t} ${value.name || ""}>`;
+      return JSON.stringify(value);
+    }
+    if (typeof value === "string") return '"' + escapeHtml(value) + '"';
+    return String(value);
+  }
+
+  function escapeHtml(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  window.addEventListener("keydown", (ev) => {
+    if (ev.key === "ArrowRight" || ev.key === "ArrowDown") {
+      ev.preventDefault();
+      stepForward();
+    } else if (ev.key === "ArrowLeft" || ev.key === "ArrowUp") {
+      ev.preventDefault();
+      stepBackward();
+    }
+  });
+
+  slider.addEventListener("input", (ev) => {
+    currentIdx = stepIndexByI.get(Number(ev.target.value)) ?? currentIdx;
+    render();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

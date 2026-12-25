@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rewind — time-travel debugger</title>
+<style>
+  body { font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background: #0b0c10; color: #e8eaee; margin: 0; padding: 24px; line-height: 1.6; }
+  .card { max-width: 700px; margin: 0 auto; background: #14161f; border: 1px solid #2d3346;
+          border-radius: 10px; padding: 32px; }
+  h1 { margin-top: 0; font-size: 26px; letter-spacing: 0.5px; }
+  a.demo { display: inline-block; margin-top: 16px; padding: 10px 18px; background: #60a5fa;
+           color: #0b0c10; font-weight: 700; text-decoration: none; border-radius: 6px; }
+  a.demo:hover { background: #93c5fd; }
+  pre { background: #1c1f2b; border: 1px solid #2d3346; border-radius: 6px; padding: 12px;
+        overflow: auto; font-size: 13px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  code { background: #1c1f2b; padding: 0 4px; border-radius: 4px; color: #f472b6; }
+  ul { padding-left: 20px; }
+  .muted { color: #94a3b8; font-size: 13px; }
+</style>
+<div class="card">
+  <h1>Rewind</h1>
+  <p class="muted">A time-travel debugger for Python — record a script, then travel
+  backwards and ask why a variable has its value.</p>
+
+  <h2>Live demo</h2>
+  <p>The replay page below was generated from <code>examples/buggy_cart.py</code>,
+  a shopping cart where a discount is applied twice. Click through the timeline,
+  inspect variables, and trace why <code>total</code> ends up wrong.</p>
+  <a class="demo" href="demo.html">Open replay page</a>
+
+  <h2>Three-command demo</h2>
+  <pre>python -m rewind record examples/buggy_cart.py -o out/trace.json
+python -m rewind history out/trace.json total
+python -m rewind why out/trace.json total</pre>
+
+  <h2>Why it matters</h2>
+  <ul>
+    <li><code>record</code> captures every line/call/return step with stdout and variable changes.</li>
+    <li><code>history</code> prints every change to a variable, old and new.</li>
+    <li><code>why</code> finds the last change, reads the names on that line with <code>ast</code>,
+        and explains each recursively — following arguments to the caller and returns to the callee.</li>
+    <li><code>html</code> builds one offline HTML page (no external resources) with a highlighted
+        source, variables panel, call depth, output, and timeline slider.</li>
+  </ul>
+  <p class="muted">Standard library only. See README.md for setup, usage, how it works, and limitations.</p>
+</div>
+</body>
+</html>
