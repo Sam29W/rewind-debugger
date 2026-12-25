@@ -1,14 +1,15 @@
 # Progress
 
-All milestones complete.
+M1-M6 complete (original).
+Improvements complete:
+1. Variables panel: shows ALL variables in scope at the current step, with changed values marked old → new.
+2. Current line: highlighted at every step and scrolled into view.
+3. Why panel: clicking "why?" beside a variable shows its cause tree; clicking a node jumps to that step and line.
+4. Call stack: replaced call depth box with list of active functions and their arguments.
+5. Controls: first, previous, play/pause, next and last buttons added.
+6. Added examples/shared_list_bug.py (mutable default argument bug) with tests/test_m6_shared.py proving `why` explains it.
 
-- M1 Recorder: done (tests/test_m1.py, 6 tests)
-- M2 Safe values: done (tests/test_m2.py, 8 tests)
-- M3 History: done (tests/test_m3.py, 7 tests)
-- M4 Why: done (tests/test_m4.py, 4 tests)
-- M5 Replay page: done (tests/test_m5.py, 3 tests)
-- M6 Showcase: done (examples/buggy_cart.py, tests/test_m6.py, 2 tests)
+Tests: 31 passing. Demo regenerated at docs/demo.html.
 
-29 tests pass. All four CLI commands work on examples/buggy_cart.py. GitHub repo
-created at https://github.com/Sam29W/rewind-debugger.git. GitHub Pages deployed
-from /docs on main (demo: docs/demo.html).
+- Repo URL: https://github.com/Sam29W/rewind-debugger.git
+- Demo URL: file:///c/Users/ASUS TUF GAMING/projects/rewind/docs/demo.html

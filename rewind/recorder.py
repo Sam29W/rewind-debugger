@@ -79,12 +79,30 @@ class Recorder:
 
         oid = id(frame)
 
+        # Seed argument changes for call steps so viewers can display arguments
+        # as in-scope variables from the moment the frame begins.
+        arg_changes: Dict[str, Any] = {}
         if event == "call":
             # Allocate a fresh frame id per call so two calls to the same
             # function get distinct ids (the interpreter reuses frame objects).
             fid = self._next_frame_id
             self._next_frame_id += 1
             self._active[oid] = fid
+            from .serialize import encode
+
+            arg_names = frame.f_code.co_varnames[:frame.f_code.co_argcount]
+            for name in arg_names:
+                if name in frame.f_locals:
+                    try:
+                        arg_changes[name] = {
+                            "old": None,
+                            "new": encode(frame.f_locals[name]),
+                        }
+                    except Exception:
+                        arg_changes[name] = {
+                            "old": None,
+                            "new": {"type": type(frame.f_locals[name]).__name__},
+                        }
         else:
             fid = self._active.get(oid)
             if fid is None:
@@ -99,7 +117,7 @@ class Recorder:
             "frame": fid,
             "depth": depth,
             "event": event,
-            "changes": {},
+            "changes": arg_changes if event == "call" else {},
             "stdout": "",
         }
         self._step_count += 1
@@ -113,14 +131,18 @@ class Recorder:
 
         # Attribute changes to the previous step of this frame. A change seen at
         # this event was caused by the previous line executed in this frame.
+        # Skip when the previous step is a call: argument bindings were already
+        # recorded on the call step, and the first line hasn't run yet so its
+        # locals equal the call locals (diff would be empty anyway).
         prev = self._frames.get(fid)
-        if prev is not None:
+        if prev is not None and prev["event"] != "call":
             changes = self._diff(prev["locals"], frame.f_locals)
             self.steps[prev["step_index"]]["changes"] = changes
 
         self._frames[fid] = {
             "locals": self._snapshot(frame.f_locals),
             "step_index": index,
+            "event": event,
         }
 
         # Stop after MAX_STEPS total steps.
